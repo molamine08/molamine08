@@ -861,6 +861,17 @@ label.thm input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;he
 .brempty{padding:32px 16px;text-align:center;font-size:14px;line-height:22px;color:var(--light)}.brempty .t1{font-size:16px;line-height:24px;font-weight:700;color:var(--dark)}
 .item .tx .pill{align-self:flex-start;margin-top:4px}.item.out .thumb,.item.out .nm,.item.out .vr,.item.out>.amt{opacity:.45}
 .item.out>.amt{text-decoration:line-through}
+
+/* the tab leads the screen; its thumb follows the finger */
+.tabs{position:relative;touch-action:pan-y pinch-zoom}.tabs .tabthumb{position:absolute;top:4px;bottom:4px;right:4px;width:calc(50% - 4px);border-radius:999px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.08)}.tabs .tabthumb.l{transform:translateX(-100%)}
+.tabs .tab{position:relative;z-index:1}.tabs .tab.on,.clean .tabs .tab.on{background:none;box-shadow:none}
+.page:has(.tabs){touch-action:pan-y pinch-zoom}.sec.addr .tabs+div{margin-top:8px}
+
+/* step names, recap, sign-in by mail */
+.stepper.bars{align-items:stretch;padding:0 20px}.stepper.bars .seg,.stepper.bars .seg.done,.stepper.bars .seg.cur{height:auto;min-height:44px;background:none;border-radius:0;display:flex;flex-direction:column;justify-content:center;cursor:default}.stepper.bars .seg.done{cursor:pointer}
+.stepper.bars .seg i{display:block;height:4px;border-radius:2px;background:#ededed;transition:background .3s}.stepper.bars .seg.done i,.stepper.bars .seg.cur i{background:var(--dark)}.stepper.bars .cnt{align-self:center}
+.rcp{background:var(--fill);border-radius:20px;padding:12px 16px;display:flex;align-items:center;gap:12px}.rcp>.ic{width:20px;height:20px;flex:none;color:var(--dark)}.rcp .tx{flex:1;min-width:0;display:flex;flex-direction:column}
+.rcv{font-size:15px;line-height:22px;color:var(--dark);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rct{font-size:13px;line-height:20px;color:var(--light)}.rct .amt{vertical-align:-2px}.sec:has(>.rcp)+.sec{padding-top:0}.rcp .edtx{position:relative;flex:none;display:flex;align-items:center;height:32px;padding:0 14px;border-radius:999px;background:#e6e6e6;font-size:14px;font-weight:500;color:var(--dark)}.rcp .edtx::after{content:"";position:absolute;inset:-6px 0}.clean .xbtn{position:relative}.clean .xbtn::after{content:"";position:absolute;inset:-6px}
 .stset{width:100%;min-height:52px;margin-top:24px;display:flex;align-items:center;gap:12px;text-align:start}.stset span{flex:1}.stset b,.stset small{display:block}.stset b{font-size:14px;line-height:22px;font-weight:500}.stset small{font-size:13px;line-height:18px;color:var(--light)}
 .stset i{flex:none;width:44px;height:26px;border-radius:99px;background:#767676;position:relative;transition:background .2s}.stset i::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:20px;height:20px;border-radius:99px;background:#fff;transition:transform .2s}.stset[aria-checked=true] i{background:var(--p)}.stset[aria-checked=true] i::after{transform:translateX(-18px)}
 </style>
@@ -917,7 +928,7 @@ const BASE0 = 202.03, VAT0 = 29.15, SAVE0 = 18.50;
 
 /* ---------- state ---------- */
 const COUNTRIES=[{c:"SA",n:"السعودية",f:"🇸🇦"},{c:"AE",n:"الإمارات",f:"🇦🇪"},{c:"KW",n:"الكويت",f:"🇰🇼"},{c:"BH",n:"البحرين",f:"🇧🇭"},{c:"QA",n:"قطر",f:"🇶🇦"},{c:"OM",n:"عُمان",f:"🇴🇲"},{c:"EG",n:"مصر",f:"🇪🇬"},{c:"JO",n:"الأردن",f:"🇯🇴"}];
-const S = {country:"SA",mf:{},pickupOn:false,mode:'delivery',addrScreen:'',brId:null,brLoad:'',brNext:'ok',brSet:'std',brQ:'',brNear:true,brErr:false,brHours:'',brMore:false,
+const S = {country:"SA",mf:{},byMail:false,mail:'',pickupOn:false,mode:'delivery',addrScreen:'',brId:null,brLoad:'',brNext:'ok',brSet:'std',brQ:'',brNear:true,brErr:false,brHours:'',brMore:false,
   custom:'#2f6fed',
   loc:{lat:21.3895,lng:39.8275}, mapLoc:null,
   theme:'black', user:'new', step:0, screen:'start',
@@ -944,6 +955,7 @@ function toast(html, ms=2600){ const t=$('#toast'); t.innerHTML=html; t.classLis
 
 /* ---------- chrome ---------- */
 const STEPS = [PHONEV2?'الجوال':'التسجيل','العنوان','الشحن','الدفع'];
+const stepName=n=>n===2&&S.mode==='pickup'?'الفرع':['التواصل','العنوان','الشحن','الدفع'][n-1];
 function renderTop(){
   if(!S.step){ topbar.hidden = true; return; }
   topbar.hidden = false;
@@ -951,7 +963,7 @@ function renderTop(){
     <button class="backbtn" data-a="back" aria-label="رجوع">${ic('back')}</button>
     <h1>إتمام الطلب</h1>
     <div class="logo"><img src="${IMG.miniso}" alt="MINISO"></div></div>
-  ${CLEAN?`<div class="stepper bars">${stepIds().map((n,i)=>{const st=n<S.step?'done':n===S.step?'cur':'todo';return `<button class="seg ${st}" aria-label="الخطوة ${i+1}" ${st==='done'?`data-a="goto" data-n="${n}"`:''}></button>`}).join('')}<span class="cnt" dir="ltr">${stepIds().length}/${stepIds().indexOf(S.step)+1}</span></div>`:`<div class="stepper">${(E?[[1,'التواصل'],[2,'العنوان'],[3,'الشحن'],[4,'الدفع']]:STEPS.map((l,i)=>[i+1,l])).map(([n,l],i)=>{const st=n<S.step?'done':n===S.step?'cur':'todo';
+  ${CLEAN?`<div class="stepper bars">${stepIds().map((n,i)=>{const st=n<S.step?'done':n===S.step?'cur':'todo';return `<button class="seg ${st}" aria-label="${stepName(n)}" ${st==='cur'?'aria-current="step"':''} ${st==='done'?`data-a="goto" data-n="${n}"`:'tabindex="-1"'}><i></i></button>`}).join('')}<span class="cnt" dir="ltr">${stepIds().length}/${stepIds().indexOf(S.step)+1}</span></div>`:`<div class="stepper">${(E?[[1,'التواصل'],[2,'العنوان'],[3,'الشحن'],[4,'الدفع']]:STEPS.map((l,i)=>[i+1,l])).map(([n,l],i)=>{const st=n<S.step?'done':n===S.step?'cur':'todo';
     return `<button class="st ${st}" ${st==='done'?`data-a="goto" data-n="${n}"`:''}><span class="dot">${st==='done'?ic('check'):`<b class="dn">${i+1}</b>`}</span><span>${l}</span></button>`}).join('')}</div>`}`;
 }
 function btnLabel(){
@@ -964,7 +976,7 @@ function btnLabel(){
 function renderFoot(){
   if(!S.step){ footer.hidden = true; return; }
   footer.hidden = false;
-  const band = S.step===4 ? `<div class="saving foot">${ic('coins')}وفّرت ${amt(cartSave()+(S.coupon?9.13:0))} في هذا الطلب</div>` : '';
+  const band = S.step ? `<div class="saving foot">${ic('coins')}وفّرت ${amt(cartSave()+(S.coupon?9.13:0))} في هذا الطلب</div>` : '';
   footer.classList.toggle('sv', !!band);
   footer.innerHTML = `${band}<div class="paybar">
     <button class="summary" data-a="details"><span class="amt big">${ic('riyal','ry')}<span id="tot">${fmt(total())}</span></span>
@@ -1056,7 +1068,7 @@ function go(step, screen, dir){ S.step=step; S.screen=screen; render(dir); }
 
 /* ---------- shared blocks ---------- */
 const head = (t, s) => `<div><p class="h2">${t}</p>${s?`<p class="sub">${s}</p>`:''}</div>`;
-const tabs = () => !S.pickupOn ? '' : `<div class="tabs"><button class="tab ${S.mode==='pickup'?'':'on'}" data-a="delivery" aria-pressed="${S.mode!=='pickup'}">توصيل</button><button class="tab ${S.mode==='pickup'?'on':''}" data-a="pickup" aria-pressed="${S.mode==='pickup'}">الاستلام من الفرع</button></div>`;
+const tabs = () => !S.pickupOn ? '' : `<div class="tabs" role="group" aria-label="طريقة الاستلام"><i class="tabthumb ${S.mode==='pickup'?'l':''}"></i><button class="tab ${S.mode==='pickup'?'':'on'}" data-a="delivery" aria-pressed="${S.mode!=='pickup'}">توصيل</button><button class="tab ${S.mode==='pickup'?'on':''}" data-a="pickup" aria-pressed="${S.mode==='pickup'}">الاستلام من الفرع</button></div>`;
 const mapBlock = (h=182) => `<div class="map tap" data-a="mapsheet" role="button" aria-label="عدّل موقع الدبوس" style="height:${h}px">${LIVE?'<div class="leaf"></div>':`<div class="mpan"><img class="mimg" src="${IMG.makkah}" alt="" draggable="false"></div>`}
   <span class="pin">${I.pin}</span><div class="callout"><span class="pill ok">التوصيل متاح هنا</span><span class="ptr">${I.ptr}</span></div>
   ${LIVE?'<i class="gend"></i>':`<div class="glogo"><span>${I.glogo}</span></div>`}</div>`;
@@ -1092,16 +1104,16 @@ login(){ if(E) return loginE(); return `<div class="sec" style="gap:20px">${PHON
   <div style="display:flex;flex-direction:column;gap:16px">
     ${PHONEV2?'':`<div style="display:flex;gap:12px"><button class="btn2 t14" data-a="email" style="flex:1">الدخول بالبريد الإلكتروني</button><button class="btn2 t14" data-a="guest" style="flex:1">الشراء كضيف</button></div>`}
     <div class="orline"><i></i>${PHONEV2?'أو تابع بحسابك في':'او سجل دخول من خلال'}<i></i></div>
-    <div style="display:flex;gap:12px"><button class="btn2 soc" data-a="social" style="flex:1"><span class="ic" style="width:17px;height:20px">${I.apple}</span></button>
-      <button class="btn2 soc" data-a="social" style="flex:1"><span class="ic" style="width:20px;height:20px">${I.google}</span></button>
-      <button class="btn2 soc" data-a="social" style="flex:1"><span class="ic" style="width:20px;height:20px">${I.fb}</span></button></div>
+    <div style="display:flex;gap:12px"><button class="btn2 soc" data-a="social" aria-label="Apple" style="flex:1"><span class="ic" style="width:17px;height:20px">${I.apple}</span></button>
+      <button class="btn2 soc" data-a="social" aria-label="Google" style="flex:1"><span class="ic" style="width:20px;height:20px">${I.google}</span></button>
+      <button class="btn2 soc" data-a="social" aria-label="Facebook" style="flex:1"><span class="ic" style="width:20px;height:20px">${I.fb}</span></button></div>
     ${PHONEV2?`<button class="elink" data-a="email">الدخول بالبريد الإلكتروني</button>`:''}
   </div></div></div>`; },
 
 N0(){ const pk = S.picked; const results = S.nq.length>=2 ? NATIONAL.filter(n=>n.code.includes(S.nq)) : [];
   if(E) return N0E(results);
-  return `<div class="sec addr">${head('أضف عنوان التوصيل','أدخل عنوانك الوطني المختصر أو حدّد موقعك لنعرض لك شركات الشحن المتاحة.')}
-  <div style="display:flex;flex-direction:column;gap:16px">${tabs()}
+  return `<div class="sec addr">${tabs()}${head('أضف عنوان التوصيل','أدخل عنوانك الوطني المختصر أو حدّد موقعك لنعرض لك شركات الشحن المتاحة.')}
+  <div style="display:flex;flex-direction:column;gap:16px">
   <div style="display:flex;flex-direction:column;gap:8px">
     <div class="field"><span class="label">العنوان الوطني المختصر ${S.smsSent?'<span class="opt">(اختياري)</span>':''}</span>
       <div class="ddwrap"><label class="inp ${S.addrErr?'err':''}" id="nbox"><input id="nq" placeholder="ABCD1234" maxlength="8" value="${S.nq}" autocomplete="off" style="direction:ltr;text-align:right">${ic('file')}</label>
@@ -1114,8 +1126,8 @@ N0(){ const pk = S.picked; const results = S.nq.length>=2 ? NATIONAL.filter(n=>n
   <button class="optrow" data-a="mapsheet"><span class="circ"><span class="ic" style="width:18px;height:18px">${I.mapl}</span></span><span class="txt"><span class="t1">حدّد موقعك على الخريطة</span><span class="t2">حرّك الدبوس إلى باب البيت</span></span>${ic('left','arr')}</button></div>
   </div></div>`; },
 
-N1L(){ return `<div class="sec addr">${head('أضف عنوان التوصيل','تحقّق من بيانات عنوانك، وعدّل ما يلزم.')}
-  <div style="display:flex;flex-direction:column;gap:16px">${tabs()}
+N1L(){ return `<div class="sec addr">${tabs()}${head('أضف عنوان التوصيل','تحقّق من بيانات عنوانك، وعدّل ما يلزم.')}
+  <div style="display:flex;flex-direction:column;gap:16px">
   <div class="field"><span class="label">العنوان الوطني المختصر</span><div class="inp"><input value="${S.picked.code}" readonly style="direction:ltr;text-align:right">${ic('file')}</div></div>
   <div style="position:relative"><div class="skel" style="height:182px;border-radius:16px"></div>
     <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:10px"><span class="spin" style="border-color:rgba(0,0,0,.12);border-top-color:var(--p)"></span><span class="sm c-l">جارٍ جلب بيانات العنوان الوطني…</span></div></div>
@@ -1123,8 +1135,8 @@ N1L(){ return `<div class="sec addr">${head('أضف عنوان التوصيل','
   </div></div>${E?'':recipRow()}`; },
 
 N2(){ const p=S.picked;
-  if(CLEAN) return `<div class="sec addr">${head('أضف عنوان التوصيل','تأكد من عنوانك، وأضف ما يساعد المندوب.')}
-  <div style="display:flex;flex-direction:column;gap:16px">${tabs()}
+  if(CLEAN) return `<div class="sec addr">${tabs()}${head('أضف عنوان التوصيل','تأكد من عنوانك، وأضف ما يساعد المندوب.')}
+  <div style="display:flex;flex-direction:column;gap:16px">
   <div class="natcard">${mapBlock(148)}
     <div class="ncbody">
       <div class="nchead"><p class="nct">حي ${p.hood}</p><span class="nccode" dir="ltr"><span>${p.code}</span></span><button class="edtx" data-a="editNat">تعديل</button></div>
@@ -1132,8 +1144,8 @@ N2(){ const p=S.picked;
     </div>
     <div class="ncmeta"><span>رقم المبنى<b>${p.bno}</b></span><i></i><span>الرمز البريدي<b>${p.zip}</b></span><i></i><span>الرقم الإضافي<b>${p.add||'—'}</b></span></div></div>
   ${floorField()}</div></div>${afterAddr()}`;
-  return `<div class="sec addr">${head('أضف عنوان التوصيل','تحقّق من بيانات عنوانك، وعدّل ما يلزم.')}
-  <div style="display:flex;flex-direction:column;gap:16px">${tabs()}
+  return `<div class="sec addr">${tabs()}${head('أضف عنوان التوصيل','تحقّق من بيانات عنوانك، وعدّل ما يلزم.')}
+  <div style="display:flex;flex-direction:column;gap:16px">
   <div class="field"><span class="label">العنوان الوطني المختصر</span><button class="inp" data-a="editNat" style="width:100%"><input value="${p.code}" readonly style="direction:ltr;text-align:right;pointer-events:none">${ic('file')}</button></div>
   ${mapBlock()}
   <div class="note ok">${ic('check')}تحقّق من بيانات عنوانك ${p.code}</div>
@@ -1148,8 +1160,8 @@ L2(){ const w=S.mapPick||{hood:'الشوقية',road:'شارع الشوقية'};
 R0(){ const a=SAVED[S.saved]; return detailsView([a.name?`<span class="w5">${a.name}</span>`:'', a.line, a.code?`<span dir="ltr">${a.code}</span>`:''].filter(Boolean).join(' · '), 'savedsheet', S.saved!==0, addrTag(a)); },
 
 R0d(){ const a=SAVED[S.saved]; return detailsView([a.name?`<span class="w5">${a.name}</span>`:'', a.line, a.code?`<span dir="ltr">${a.code}</span>`:''].filter(Boolean).join(' · '), 'mapsheet', true, a.fav?STAR:''); },
-R0E(){ return `<div class="sec addr">${head('عنوان التوصيل','اختر عنوان التوصيل، أو أضف عنوانًا جديدًا.')}
-  <div style="display:flex;flex-direction:column;gap:16px">${tabs()}
+R0E(){ return `<div class="sec addr">${tabs()}${head('عنوان التوصيل','اختر عنوان التوصيل، أو أضف عنوانًا جديدًا.')}
+  <div style="display:flex;flex-direction:column;gap:16px">
   <div class="adlist">${SAVED.map((a,i)=>`<div class="adcard ${S.saved===i?'on':''}" data-a="selSaved" data-i="${i}"><span class="radio ${S.saved===i?'on':''}"></span>
     <span class="tx">${a.name?`<span class="nmr"><span class="sm w7">${a.name}</span>${a.fav?STAR:''}</span>`:''}<span class="l2"><span>${a.line}</span>${a.incomplete?'<span class="pill warn">يحتاج إكمال</span>':(a.code&&!a.fav?`<span class="acode">${a.code}</span>`:'')}</span></span>
     <button class="ed" data-a="editSaved" data-i="${i}" aria-label="تعديل">${ic('pen')}</button></div>`).join('')}
@@ -1160,8 +1172,8 @@ Rc(){ const a=E?SAVED[S.saved]:SAVED[2];
   if(CLEAN) return detailsView([a.name?`<span class="w5">${a.name}</span>`:'', a.line, a.code?`<span dir="ltr">${a.code}</span>`:''].filter(Boolean).join(' · '), 'savedsheet', true, '', 'عنوان التوصيل', false,
     `<div class="field"><span class="label">رقم المبنى</span><label class="inp ${S.rcErr?'err':''}"><input id="rcb" inputmode="numeric" maxlength="4" placeholder="مثال: 2451" value="${S.rcBno}"></label>
     ${S.rcErr?`<div class="errtxt">${ic('alert')}أدخل رقم المبنى لنوصل طلبك</div>`:`<p class="hint">ينقص هذا العنوان رقم المبنى</p>`}</div>`);
-  return `<div class="sec addr">${head('أكمل بيانات العنوان','هذا العنوان ينقصه رقم المبنى. أكمله لنوصل طلبك.')}
-  <div style="display:flex;flex-direction:column;gap:16px">${tabs()}
+  return `<div class="sec addr">${tabs()}${head('أكمل بيانات العنوان','هذا العنوان ينقصه رقم المبنى. أكمله لنوصل طلبك.')}
+  <div style="display:flex;flex-direction:column;gap:16px">
   <div class="field"><span class="label">العنوان الوطني المختصر <span class="opt">(اختياري)</span></span><div class="inp soft"><input value="${a.code}" readonly style="direction:ltr;text-align:right">${ic('file')}</div></div>
   ${mapBlock()}
   <div class="note warn">${ic('alert')}ينقص هذا العنوان رقم المبنى</div>
@@ -1185,7 +1197,7 @@ pay(){ const tiles = [
     {id:'tamara', t:'تمارا', img:IMG.tamara},
     {id:'stc', t:'STC Pay', img:IMG.stc},
     {id:'add', t:'إضافة بطاقة'}];
-  return `<div class="sec" style="gap:20px" id="paysec">
+  return `${S.recapOn?recap():''}<div class="sec" style="gap:20px" id="paysec">
   <p class="h2">اختر طريقة الدفع</p>
   ${S.payErr&&!S.pay&&!covered()?`<div class="note err" id="payerr">${ic('alert')}اختر طريقة الدفع لإكمال طلبك</div>`:''}
   ${covered()?`<div class="note ok">${ic('check')}رصيدك ونقاطك تغطي الطلب كاملًا، لا تحتاج وسيلة دفع.</div>`:''}
@@ -1219,7 +1231,7 @@ pay(){ const tiles = [
    <div class="marks"><span class="plogo" style="width:32px">${I.mcard}</span><span class="plogo">${I.visa}</span><span class="plogo">${I.madaL}</span></div></div>`; },
 
 otp(){ const v=S.otpVal||''; return `<div class="sec">${head('أدخل رمز التحقق','')}
-  <div class="otpmeta"><p>أرسلنا رمزًا من 4 أرقام إلى <b><bdi dir="ltr">+966 ${S.phone.replace(/^(\d{2})(\d{3})(\d{4})$/,'$1 $2 $3')}</bdi></b></p><button class="otpchg" data-a="otpChange">غيّرت رقمك؟</button></div>
+  <div class="otpmeta"><p>أرسلنا رمزًا من 4 أرقام إلى <b><bdi dir="ltr">${S.byMail?esc(S.mail):'+966 '+S.phone.replace(/^(\d{2})(\d{3})(\d{4})$/,'$1 $2 $3')}</bdi></b></p><button class="otpchg" data-a="otpChange">${S.byMail?'غيّرت بريدك؟':'غيّرت رقمك؟'}</button></div>
   <label class="otpboxes ${S.otpErr?'err':''}" id="otpwrap">${[0,1,2,3].map(i=>`<span class="ob ${i===Math.min(v.length,3)?'cur':''}">${v[i]||''}</span>`).join('')}
    <input id="otpin" inputmode="numeric" autocomplete="one-time-code" maxlength="4" value="${v}" aria-label="رمز التحقق"></label>
   ${S.otpErr?`<div class="errtxt">${ic('alert')}أدخل الرمز المكوّن من 4 أرقام.</div>`:''}
@@ -1229,6 +1241,14 @@ done(){ return `<div class="donepg"><div class="badge">${ic('check')}</div><p cl
   <p class="xs c-l">${S.mode==='pickup'?`${branchOn().n}، ${branchOn().hood} · يجهز خلال 1-5 د`:`${SPEEDS.find(s=>s.id===S.speed).t} · ${SPEEDS.find(s=>s.id===S.speed).e}`}</p>
   <button class="btn" data-a="restart" style="flex:none;width:100%;margin-top:12px">العودة إلى البداية</button></div>`; }
 };
+/* what the shopper chose before paying */
+function addrText(){ const k=S.lastAddr, p=S.picked, w=S.mapPick||{hood:'الشوقية',road:'شارع الشوقية'};
+  if(k==='N2'&&p) return 'حي '+p.hood+'، '+p.street;
+  if(k==='L2'){ const h=w.hood&&w.hood!=='—'?'حي '+w.hood:''; return [h, w.road||(w.city||'مكة المكرمة')].filter(Boolean).join('، '); }
+  const a=SAVED[S.saved]||{}; return [a.name, (a.line||'').replace('السعودية - ','')].filter(Boolean).join(' · '); }
+function recap(){ const sp=SPEEDS.find(x=>x.id===S.speed), b=branchOn();
+  const top=b?`الاستلام من ${b.n}`:esc(addrText()), sub=b?`${b.hood} · يجهز خلال 1-5 د`:sp?`${sp.t}، ${sp.e} · ${sp.price?amtInt(sp.price):'مجاني'}`:'';
+  return `<div class="sec"><div class="rcp">${bi('loc')}<span class="tx"><span class="rcv">${top}</span><span class="rct">${sub}</span></span><button class="edtx" data-a="goto" data-n="2" aria-label="${b?'تعديل فرع الاستلام':'تعديل العنوان والشحن'}">تعديل</button></div></div>`; }
 const ctry=()=>COUNTRIES.find(c=>c.c===S.country)||COUNTRIES[0];
 /* clean: country + national address in one grouped box; outside Saudi the national address gives way to plain address fields */
 function natBlock(results){ const k=ctry(), sa=k.c==='SA', m=S.mf, er=S.addrErr;
@@ -1245,9 +1265,9 @@ function natBlock(results){ const k=ctry(), sa=k.c==='SA', m=S.mf, er=S.addrErr;
     ${er?`<div class="errtxt">${ic('alert')}أدخل المدينة والحي والشارع لنوصل طلبك.</div>`:''}</div></div>`; }
 function countrySheet(){ const draw=()=>`${sheetHead('دولة التوصيل')}<div class="clist">${COUNTRIES.map(k=>`<button class="cli ${k.c===S.country?'on':''}" data-a="pickCountry" data-c="${k.c}"><img class="flag" src="https://flagcdn.com/${k.c.toLowerCase()}.svg" alt="" width="24" height="16"><span class="cn">${k.n}</span>${k.c===S.country?ic('check','ck'):''}</button>`).join('')}</div>`;
   openSheet(draw(),'adov'); }
-function N0E(results){ return `<div class="sec addr">${head('أضف عنوان التوصيل','حدّد موقعك بضغطة، أو أدخل عنوانك الوطني المختصر.')}
+function N0E(results){ return `<div class="sec addr">${tabs()}${head('أضف عنوان التوصيل','حدّد موقعك بضغطة، أو أدخل عنوانك الوطني المختصر.')}
   ${S.addrErr&&!CLEAN?`<div class="note err" id="addrerr">${ic('alert')}حدّد موقعك أو أدخل عنوانك الوطني لإكمال طلبك</div>`:''}
-  <div style="display:flex;flex-direction:column;gap:16px">${tabs()}
+  <div style="display:flex;flex-direction:column;gap:16px">
   <div class="opts"><button class="optrow" data-a="locate"><span class="circ"><span class="ic" style="width:18px;height:18px">${I.gps}</span></span><span class="txt"><span class="t1">موقعك الحالي</span></span>${ic('left','arr')}</button>
   <button class="optrow" data-a="mapsheet"><span class="circ"><span class="ic" style="width:18px;height:18px">${I.mapl}</span></span><span class="txt"><span class="t1">${CLEAN?"حدّد على الخريطة":"موقعك على الخريطة"}</span></span>${ic('left','arr')}</button></div>
   ${CLEAN?'':'<div class="orline"><i></i>أو استخدم عنوانك الوطني<i></i></div>'}
@@ -1259,7 +1279,18 @@ function N0E(results){ return `<div class="sec addr">${head('أضف عنوان �
     ${S.smsSent?`<div class="note ok">${ic('check')}أرسلنا عنوانك الوطني المختصر إلى جوالك برسالة نصية.</div>`:`<div class="sms"><span>ما تعرف عنوانك المختصر؟</span><b data-a="sms">أرسله لجوالك</b></div>`}
   </div>`}
   </div></div></div>`; }
-function loginE(){ return `<div class="sec" style="gap:20px">${head('ممكن رقم جوالك','لنرسل عليه رمز تحقق وتحديثات طلبك')}
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+const mailOK=v=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
+const sentTo=()=>S.byMail?S.mail:S.phone;
+function loginMail(){ const h=loginE.phone(), i=h.indexOf('<div class="field"><span class="label w4">رقم الجوال'), j=h.indexOf('<div class="orline">');
+  return h.slice(0,i).replace('ممكن رقم جوالك','ممكن بريدك الإلكتروني')+`<div class="field"><span class="label w4">البريد الإلكتروني</span>
+    <label class="inp ${S.loginErr?'err':''}" id="mailbox"><input id="mailin" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="name@example.com" value="${esc(S.mail)}" style="direction:ltr;text-align:right"></label>
+    ${S.loginErr?`<div class="errtxt">${ic('alert')}${S.loginErr}</div>`:''}</div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:16px">
+    `+h.slice(j).replace('استخدم البريد الإلكتروني','استخدم رقم الجوال'); }
+function loginE(){ return S.byMail?loginMail():loginE.phone(); }
+loginE.phone=function(){ return `<div class="sec" style="gap:20px">${head('ممكن رقم جوالك','لنرسل عليه رمز تحقق وتحديثات طلبك')}
   <div style="display:flex;flex-direction:column;gap:24px">
   <div style="display:flex;flex-direction:column;gap:16px">
   <div class="field"><span class="label w4">رقم الجوال</span>
@@ -1269,17 +1300,17 @@ function loginE(){ return `<div class="sec" style="gap:20px">${head('ممكن ر
   </div>
   <div style="display:flex;flex-direction:column;gap:16px">
     <div class="orline"><i></i>أو تابع بحسابك في<i></i></div>
-    <div style="display:flex;gap:12px"><button class="btn2 soc" data-a="social" style="flex:1"><span class="ic" style="width:17px;height:20px">${I.apple}</span></button>
-      <button class="btn2 soc" data-a="social" style="flex:1"><span class="ic" style="width:20px;height:20px">${I.google}</span></button>
-      <button class="btn2 soc" data-a="social" style="flex:1"><span class="ic" style="width:20px;height:20px">${I.fb}</span></button></div>
-    <button class="elink" data-a="email">استخدم بالبريد الإلكتروني</button>
+    <div style="display:flex;gap:12px"><button class="btn2 soc" data-a="social" aria-label="Apple" style="flex:1"><span class="ic" style="width:17px;height:20px">${I.apple}</span></button>
+      <button class="btn2 soc" data-a="social" aria-label="Google" style="flex:1"><span class="ic" style="width:20px;height:20px">${I.google}</span></button>
+      <button class="btn2 soc" data-a="social" aria-label="Facebook" style="flex:1"><span class="ic" style="width:20px;height:20px">${I.fb}</span></button></div>
+    <button class="elink" data-a="email">استخدم البريد الإلكتروني</button>
   </div></div></div>`; }
 const saveOpts = () => (E && !CLEAN && S.user==='old' && S.adding) ? `<div class="field"><span class="label">اسم العنوان <span class="opt">(اختياري)</span></span>
   <div class="nchips">${['البيت','العمل','آخر'].map(n=>`<button class="nchip ${S.newName===n?'on':''}" data-a="nname" data-n="${n}">${n}</button>`).join('')}</div>
   ${S.newName==='آخر'?`<label class="inp"><input id="nnm" placeholder="مثال: بيت أهلي" maxlength="20" value="${S.newCustom||''}"></label>`:''}</div>
   <button class="favrow" data-a="nfav"><span class="tx"><span class="sm w7">اجعله عنواني المفضل</span><span class="xs c-l">نختاره لك تلقائيًا في طلباتك القادمة</span></span><span class="tog ${S.newFav?'on':''}"></span></button>` : '';
-function detailsView(line, editAct, withFloor, tag='', title='عنوان التوصيل', pin=false, extra=''){ return `<div class="sec addr">${head('تفاصيل العنوان','تأكّد من مكان الدبوس، ثم أكمل بيانات المبنى.')}
-  <div style="display:flex;flex-direction:column;gap:16px">${tabs()}${mapBlock()}
+function detailsView(line, editAct, withFloor, tag='', title='عنوان التوصيل', pin=false, extra=''){ return `<div class="sec addr">${tabs()}${head('تفاصيل العنوان','تأكّد من مكان الدبوس، ثم أكمل بيانات المبنى.')}
+  <div style="display:flex;flex-direction:column;gap:16px">${mapBlock()}
   <div style="display:flex;flex-direction:column;gap:8px"><button class="arow${pin?' pinrow':''}" data-a="${editAct}">${pin?`<span class="ic mic">${I.locpin}</span>`:''}<span class="tx"><span class="nmr"><span class="sm w7">${title}</span>${tag}</span><span class="sm">${line}</span></span>${editAct==='savedsheet'?ic('left','arr'):CLEAN?'<span class="edtx">تعديل</span>':ic('pen','cbtn')}</button><div class="divider"></div></div>
   ${extra}${withFloor?floorField():''}${instrField()}${saveOpts()}</div></div>${afterAddr()}`; }
 
@@ -1557,7 +1588,7 @@ function mapSheet(){
 }
 function editSheet(i){ const a=SAVED[i], known=['البيت','العمل'].includes(a.name); S.editI=i;
   const e={name:known?a.name:(a.name?'آخر':''), custom:known?'':(a.name||''), fav:!!a.fav, floor:a.floor??(i===S.saved?S.floor:''), instr:a.instr??(i===S.saved?S.instr:''), bno:'', err:false, loc:null};
-  const draw=()=>`${sheetHead('تعديل العنوان', !CLEAN)}
+  const draw=()=>`${sheetHead('تعديل العنوان')}
     <button class="arow" data-a="editMap"><span class="tx"><span class="nmr"><span class="sm w7">الموقع على الخريطة</span></span><span class="sm">${a.line}${a.code?` · <span dir="ltr">${a.code}</span>`:''}</span></span>${CLEAN?'<span class="edtx">تعديل</span>':ic('pen','cbtn')}</button>
     ${a.incomplete?`<div class="note warn">${ic('alert')}ينقص هذا العنوان رقم المبنى</div>
     <div class="field"><span class="label">رقم المبنى</span><label class="inp ${e.err?'err':''}"><input id="ebno" inputmode="numeric" maxlength="4" placeholder="مثال: 2451" value="${e.bno}"></label>
@@ -1577,7 +1608,7 @@ function editSheet(i){ const a=SAVED[i], known=['البيت','العمل'].inclu
   ov._after=()=>{ S.editI=null; savedSheet(); };
 }
 function savedSheet(){ let sel=S.saved;
-  const draw=()=>`${sheetHead(CLEAN?'عناوينك المحفوظة':'اختر عنوان التوصيل', !CLEAN)}<div class="adlist">${SAVED.map((a,i)=>`<button class="adrow ${sel===i?'on':''}" data-a="pickSaved" data-i="${i}"><span class="radio ${sel===i?'on':''}"></span>
+  const draw=()=>`${sheetHead(CLEAN?'عناوينك المحفوظة':'اختر عنوان التوصيل')}<div class="adlist">${SAVED.map((a,i)=>`<button class="adrow ${sel===i?'on':''}" data-a="pickSaved" data-i="${i}"><span class="radio ${sel===i?'on':''}"></span>
     <span class="tx"><span class="nmr">${a.name?`<span class="sm w5">${a.name}</span>`:''}${addrTag(a)}</span><span class="l2"><span>${a.line}</span>${a.incomplete?'<span class="pill warn">يحتاج إكمال</span>':`<span class="acode">${a.code}</span>`}</span></span><span class="aded" data-a="editAddr" data-i="${i}" role="button" aria-label="تعديل العنوان">${ic('pen')}</span></button>`).join('')}
     <button class="addcard nw" data-a="newAddr"><span class="pl">${ic('add')}</span><span>عنوان جديد</span></button></div>
     ${CLEAN?'':`<button class="btn" data-a="savedOk" style="flex:none">تأكيد العنوان</button>`}`;
@@ -1643,7 +1674,7 @@ const RECIPS=[{name:'سارة العتيبي',phone:'551234567'},{name:'خالد
 const sameRecip=(a,b)=>!!a&&!!b&&a.phone===b.phone;
 /* returning customer: pick from people added before, edit or delete them, or add someone new */
 function recipListSheet(){ let sel=RECIPS.findIndex(x=>sameRecip(x,S.recipient));
-  const draw=()=>`${sheetHead('من سيستلم الطلب؟', !CLEAN)}<div class="adlist">${RECIPS.map((r,i)=>`<button class="adrow ${sel===i?'on':''}" data-a="pickRecip" data-i="${i}"><span class="radio ${sel===i?'on':''}"></span>
+  const draw=()=>`${sheetHead('من سيستلم الطلب؟')}<div class="adlist">${RECIPS.map((r,i)=>`<button class="adrow ${sel===i?'on':''}" data-a="pickRecip" data-i="${i}"><span class="radio ${sel===i?'on':''}"></span>
     <span class="tx"><span class="nmr"><span class="sm w5">${r.name}</span></span><span class="l2"><span dir="ltr">+966 ${r.phone}</span></span></span><span class="aded" data-a="editRecip" data-i="${i}" role="button" aria-label="تعديل المستلم">${ic('pen')}</span></button>`).join('')}
     <button class="addcard nw" data-a="newRecip"><span class="pl">${ic('add')}</span><span>مستلم جديد</span></button></div>
     ${CLEAN?'':`<button class="btn ${sel<0?'off':''}" data-a="recipPickOk" style="flex:none">تأكيد المستلم</button>`}
@@ -1651,7 +1682,7 @@ function recipListSheet(){ let sel=RECIPS.findIndex(x=>sameRecip(x,S.recipient))
   const ov=openSheet(draw(), 'adov rlov'); ov._sel=()=>sel; ov._set=i=>{ sel=i; ov.querySelector('.sheet').innerHTML=draw(); };
 }
 function recipSheet(ctx){ const r=ctx&&ctx.i!=null?RECIPS[ctx.i]:(ctx?{name:'',phone:''}:(S.recipient||{name:'',phone:''})); const editing=ctx?ctx.i!=null:!!S.recipient;
-  const ov=openSheet(`${sheetHead(editing?'تعديل المستلم':(ctx?'مستلم جديد':'سيستلم الطلب شخص آخر'), !CLEAN)}<p class="xs c-l" style="margin-top:-8px">${S.mode==='pickup'?'أضف اسم المستلم وجواله ليستلم الطلب من الفرع.':'أضف اسم المستلم وجواله ليتواصل معه المندوب عند التوصيل.'}</p>
+  const ov=openSheet(`${sheetHead(editing?'تعديل المستلم':(ctx?'مستلم جديد':'سيستلم الطلب شخص آخر'))}<p class="xs c-l" style="margin-top:-8px">${S.mode==='pickup'?'أضف اسم المستلم وجواله ليستلم الطلب من الفرع.':'أضف اسم المستلم وجواله ليتواصل معه المندوب عند التوصيل.'}</p>
   <div class="field"><span class="label w4">اسم المستلم</span><label class="inp soft" id="rnb"><input id="rname" placeholder="الاسم الكامل" value="${r.name}"></label></div>
   <div class="field"><span class="label w4">جوال المستلم</span><label class="inp soft phonein" id="rpb"><span class="cc">+966</span><input id="rphone" inputmode="numeric" maxlength="9" placeholder="5xx xxxx xxx" value="${r.phone}"></label></div>
   <div id="rerr"></div><button class="btn" data-a="recipOk" style="flex:none">${editing?'حفظ التعديلات':'حفظ المستلم'}</button>
@@ -1669,7 +1700,7 @@ function recipSheetLegacy(){ const r=S.recipient||{name:'',phone:''};
 }
 function cardsSheet(kind, startSel=0){ const list=CARDS[kind]; let sel=Math.min(startSel,list.length-1), cvvErr=false, menu=null;
   const title = kind==='mada'?'بطاقات مدى المحفوظة':'بطاقات فيزا وماستركارد المحفوظة';
-  const draw=()=>`${sheetHead(title,false)}<div class="adlist">${list.map((c,i)=>`<div class="scard ${sel===i?'on':''}" data-a="pickCard" data-i="${i}" role="button">
+  const draw=()=>`${sheetHead(title)}<div class="adlist">${list.map((c,i)=>`<div class="scard ${sel===i?'on':''}" data-a="pickCard" data-i="${i}" role="button">
       <span class="radio ${sel===i?'on':''}"></span><span class="main"><span class="micon"><img src="${kind==='mada'?IMG.mada:IMG.visamc}" alt="" style="${kind==='visa'?'object-fit:contain':''}"></span><span class="num">*** ${c.last}</span>${c.nick&&sel!==i?`<span class="exp">${c.nick}</span>`:''}${c.exp&&!c.nick&&sel!==i?`<span class="exp">تنتهي ${c.exp}</span>`:''}</span>
       ${sel===i?`<input class="cvv ${cvvErr?'err':''}" id="cvv" inputmode="numeric" maxlength="3" placeholder="•••" aria-label="رمز CVV" autocomplete="off">`:''}<button class="kebab" data-a="cardMenu" data-i="${i}" aria-label="خيارات البطاقة">${I.more}</button>
       ${menu===i?`<div class="cmenu"><button data-a="cardEdit" data-i="${i}">${ic('pen')}تعديل البطاقة</button><button class="del" data-a="cardDel" data-i="${i}">${ic('trash')}حذف البطاقة</button></div>`:''}</div>
@@ -1760,6 +1791,10 @@ function back(){
 function next(){
   const b=$('#mainbtn');
   if(S.step===1 && CLEAN && S.screen==='otp'){ otpGo(); return; }
+  if(S.step===1 && S.byMail && S.screen==='login'){
+    if(!mailOK(S.mail)){ S.loginErr=S.mail?'أدخل بريدًا صحيحًا، مثل name@example.com':'أدخل بريدك الإلكتروني لتكمل'; rerender(); $('#mailbox').classList.add('shake'); return; }
+    if(S.otpTo===S.mail && Date.now()-S.otpAt<30000){ go(1,'otp',1); return; }
+    loading(b, ()=>{ S.otpTo=S.mail; S.otpAt=Date.now(); S.otpVal=''; S.otpErr=false; go(1,'otp',1); }); return; }
   if(S.step===1){ if(!/^5\d{8}$/.test(S.phone)){ S.loginErr=S.phone?'أدخل رقم جوال صحيح يبدأ بـ 5 ومكوّن من 9 أرقام':'أدخل رقم جوالك لتكمل'; rerender(); $('#phonebox').classList.add('shake'); return; }
     if(CLEAN){ if(S.screen==='otp'){ otpGo(); return; }
       const fresh = S.otpTo===S.phone && Date.now()-S.otpAt < 30000;
@@ -1795,7 +1830,7 @@ function act(a, el){
   const ov = layer.lastElementChild;
   switch(a){
   case 'theme': S.theme=el.dataset.t; render(); break;
-  case 'stPickup': S.pickupOn=!S.pickupOn; history.replaceState(null,'',S.pickupOn?'#pickup':location.pathname+location.search); el.setAttribute('aria-checked',S.pickupOn); el.querySelector('small').textContent=S.pickupOn?'يظهر بجانب التوصيل':'غير مفعّل، يظهر التوصيل فقط'; break;
+  case 'stPickup': S.pickupOn=!S.pickupOn; history.replaceState(null,'',S.pickupOn?location.pathname+location.search:'#delivery'); el.setAttribute('aria-checked',S.pickupOn); el.querySelector('small').textContent=S.pickupOn?'يظهر بجانب التوصيل':'غير مفعّل، يظهر التوصيل فقط'; break;
   case 'startNew': S.user='new'; reset(); go(1,'login',1); break;
   case 'startOld': S.user='old'; reset(); go(1,'login',1); break;
   case 'restart': (parent!==window?parent.postMessage({restart:true},'*'):location.reload()); break;
@@ -1804,10 +1839,10 @@ function act(a, el){
   case 'next': next(); break;
   case 'details': detailsSheet(); break;
   case 'close': closeSheet(); break;
-  case 'email': toast('تسجيل الدخول بالبريد غير مفعّل في هذا النموذج. استخدم رقم الجوال.'); break;
+  case 'email': S.byMail=!S.byMail; S.loginErr=''; rerender(); setTimeout(()=>{ const i=$('#mailin')||$('#phonein'); i&&i.focus(); },30); break;
   case 'guest': case 'social': loading(null, ()=>{ 0; startAddressStep(1); }); break;
-  case 'otpChange': go(1,'login',-1); setTimeout(()=>{ const p=document.getElementById('phonein'); p&&p.focus(); },350); break;
-  case 'otpResend': S.otpAt=Date.now(); S.otpVal=''; S.otpErr=false; rerender(); toast('أرسلنا رمزًا جديدًا إلى جوالك.'); break;
+  case 'otpChange': go(1,'login',-1); setTimeout(()=>{ const p=document.getElementById('phonein')||document.getElementById('mailin'); p&&p.focus(); },350); break;
+  case 'otpResend': S.otpAt=Date.now(); S.otpVal=''; S.otpErr=false; rerender(); toast(S.byMail?'أرسلنا رمزًا جديدًا إلى بريدك.':'أرسلنا رمزًا جديدًا إلى جوالك.'); break;
   case 'otpOk': { const o=$('#otp'); if(!o||ov.dataset.done) break; if(/^\d{4}$/.test(o.value)){ ov.dataset.done=1; closeSheet(()=>startAddressStep(1)); $('#toast').classList.remove('show'); }
     else { $('#otperr').innerHTML=`<div class="errtxt">${ic('alert')}أدخل رمز التحقق المكوّن من 4 أرقام.</div>`; $('#otpbox').classList.add('err','shake'); setTimeout(()=>$('#otpbox')&&$('#otpbox').classList.remove('shake'),400); } } break;
   case 'pickup': case 'delivery': case 'brPick': case 'brHours': case 'brMore': case 'brNear': case 'brRetry': case 'brContact': case 'editCart': pickAct(a,el); break;
@@ -1940,7 +1975,7 @@ function act(a, el){
   case 'cpnDel': S.coupon=null; ov._redraw(); renderFoot(); if(S.step===4) rerender(); break;
   }
 }
-function reset(){ Object.assign(S,{mode:'delivery',addrScreen:'',brId:null,brLoad:'',brNext:'ok',brSet:'std',brQ:'',brNear:true,brErr:false,brHours:'',brMore:false,phone:'',loginErr:'',nq:'',ddOpen:false,picked:null,smsSent:false,addrErr:false,saved:0,rcBno:'',rcErr:false,floor:'',instr:'',recipient:null,speed:'normal',wallet:false,walletBal:80,giftOpen:false,pointsOpen:false,ptsMok:false,ptsQit:false,pay:null,payLabel:{},payErr:false,earnM:false,earnQ:false,ack:false,ackErr:false,coupon:null,cpnErr:'',invoice:null,cameFromSaved:false,adding:false,newName:'',newCustom:'',newFav:false,fromFar:false,mapFar:false,otpTo:'',otpAt:0,otpVal:'',otpErr:false}); S.loc = S.user==='old' ? {lat:21.4105,lng:39.8680} : {lat:21.3895,lng:39.8275}; SAVED.splice(0,SAVED.length,...JSON.parse(SAVED0)); }
+function reset(){ Object.assign(S,{byMail:false,mail:'',lastAddr:'',mode:'delivery',addrScreen:'',brId:null,brLoad:'',brNext:'ok',brSet:'std',brQ:'',brNear:true,brErr:false,brHours:'',brMore:false,phone:'',loginErr:'',nq:'',ddOpen:false,picked:null,smsSent:false,addrErr:false,saved:0,rcBno:'',rcErr:false,floor:'',instr:'',recipient:null,speed:'normal',wallet:false,walletBal:80,giftOpen:false,pointsOpen:false,ptsMok:false,ptsQit:false,pay:null,payLabel:{},payErr:false,earnM:false,earnQ:false,ack:false,ackErr:false,coupon:null,cpnErr:'',invoice:null,cameFromSaved:false,adding:false,newName:'',newCustom:'',newFav:false,fromFar:false,mapFar:false,otpTo:'',otpAt:0,otpVal:'',otpErr:false}); S.loc = S.user==='old' ? {lat:21.4105,lng:39.8680} : {lat:21.3895,lng:39.8275}; SAVED.splice(0,SAVED.length,...JSON.parse(SAVED0)); }
 
 phone.addEventListener('click', e => {
   if(CLEAN && e.target.closest('.ov.show .handle')){ closeSheet(); return; }
@@ -1982,6 +2017,45 @@ function placeFab(){ const b=document.getElementById('mainbtn'), on=CLEAN && !!S
 document.addEventListener('input', ()=>setTimeout(placeFab,0)); document.addEventListener('focusout', ()=>setTimeout(placeFab,60));
 phone.addEventListener('focusin', e=>{ if(/^(INPUT|TEXTAREA)$/.test(e.target.tagName)){ setTimeout(fit,350); setTimeout(keepFocus,300); } });
 phone.addEventListener('focusout', ()=>setTimeout(fit,120));
+/* ---------- delivery / pickup: drag the tab, or swipe the screen under it ----------
+   Right to left page: pickup sits to the left of delivery, so the screen moves right to bring it in, and the tab's thumb moves left. */
+const MODESW=(o=>{ // o: tabs() the tab on screen · area() what can be swiped · mode() · set(v)
+  const EASE='cubic-bezier(.32,.72,0,1)', still=matchMedia('(prefers-reduced-motion:reduce)');
+  const thumb=()=>{ const t=o.tabs(); return t&&t.querySelector('.tabthumb'); };
+  const rest=()=>{ const t=thumb(); return t&&o.mode()==='pickup'?-t.offsetWidth:0; };
+  const parts=()=>{ const t=o.tabs(), a=o.area(), l=[]; if(!t||!a) return l; for(let n=t;n&&n!==a;n=n.parentElement) for(let s=n.nextElementSibling;s;s=s.nextElementSibling) l.push(s); return l; };
+  const put=(x,tx)=>{ const w=innerWidth; for(const p of parts()){ p.style.transform=x?`translateX(${x}px)`:''; p.style.opacity=x?String(Math.max(.35,1-Math.abs(x)/w*1.3)):''; } const t=thumb(); if(t) t.style.transform=tx==null?'':`translateX(${tx}px)`; };
+  const ease=(el,from,ms)=>el.animate([from,{transform:getComputedStyle(el).transform==='none'?'none':getComputedStyle(el).transform,opacity:1}],{duration:ms,easing:EASE});
+  /* x, tx: where the finger left the screen and the thumb */
+  const go=(v,x=0,tx=rest())=>{ if(!o.tabs()||o.mode()===v) return back(x,tx); put(0); o.set(v); if(o.mode()!==v) return back(x,tx);
+    put(0); const from=v==='pickup'?-1:1, t=thumb(); if(t&&!still.matches) ease(t,{transform:`translateX(${tx}px)`,opacity:1},320);
+    for(const p of parts()) ease(p,still.matches?{opacity:0}:{transform:`translateX(${from*(x?96:40)}px)`,opacity:0},still.matches?150:320); };
+  const back=(x,tx)=>{ put(0); if(still.matches||!x&&tx===rest()) return; const t=thumb(); t&&ease(t,{transform:`translateX(${tx}px)`},260); if(x) for(const p of parts()) ease(p,{transform:`translateX(${x}px)`,opacity:.7},260); };
+  const REPLAY=/\breplay\b/.test(location.hash);
+  let d=null;
+  const move=e=>{ if(!d) return; const k=d.k, dx=(e.clientX-d.x)/k, dy=(e.clientY-d.y)/k;
+    if(!d.on){ if(Math.abs(dy)>10&&Math.abs(dy)>=Math.abs(dx)){ d=null; return; } if(Math.abs(dx)<10||Math.abs(dx)<1.4*Math.abs(dy)) return; d.on=true; getSelection().removeAllRanges(); document.body.style.userSelect=document.body.style.webkitUserSelect='none'; if(document.activeElement&&document.activeElement!==document.body) document.activeElement.blur(); }
+    const n=performance.now(); if(n>d.t){ d.v=(dx-d.dx)/(n-d.t); d.t=n; } d.dx=dx;
+    const w=(thumb()||{}).offsetWidth||1, r=rest(), pick=o.mode()==='pickup';
+    if(d.tab){ d.sx=0; d.tx=Math.max(-w,Math.min(0,r+dx)); d.go=pick?d.tx>-w/2||d.v>.5&&dx>12:d.tx<-w/2||d.v<-.5&&dx<-12; }
+    else { const ok=pick?dx<0:dx>0; d.sx=ok?dx:dx*.15; d.tx=ok?r+(pick?1:-1)*Math.min(w,Math.abs(dx)/innerWidth*1.6*w):r; d.go=ok&&(Math.abs(dx)>72||Math.abs(d.v)>.45&&Math.abs(dx)>24); }
+    put(d.sx,d.tx); };
+  const end=ok=>{ const s=d; d=null; if(!s||!s.on) return; document.body.style.userSelect=document.body.style.webkitUserSelect=''; window.__swiped=performance.now(); const v=o.mode()==='pickup'?'delivery':'pickup'; if(ok&&s.go&&!REPLAY){ window.__recMode&&window.__recMode(v); go(v,s.sx,s.tx); } else back(s.sx,s.tx); }; // a replayed session is told the result, so rounding in the finger path can't change it
+  addEventListener('pointerdown',e=>{ if(!e.isPrimary){ end(false); d=null; return; } if(e.button>0) return; const a=o.area(), t=o.tabs(); d=null; if(!t||!a||!a.contains(e.target)||e.target.closest('.leaf')) return; const f=e.target.closest('input,textarea'); if(f&&(e.pointerType!=='touch'||f===document.activeElement)) return; // in a field being edited, the drag moves the cursor
+    d={x:e.clientX,y:e.clientY,k:a.getBoundingClientRect().width/a.offsetWidth||1,tab:t.contains(e.target),dx:0,v:0,t:performance.now()}; });
+  addEventListener('pointermove',move);
+  addEventListener('pointerup',e=>{ if(e.isPrimary&&d){ if(d.on&&performance.now()-d.t>90) d.v=0; const v=d.v; move(e); if(d) d.v=d.v||v; end(true); } });
+  addEventListener('pointercancel',()=>end(false));
+  addEventListener('dragstart',e=>{ if(d) e.preventDefault(); });
+  addEventListener('click',e=>{ if(performance.now()-(window.__swiped||-1e3)<350){ e.stopPropagation(); e.preventDefault(); } },true); // a swipe is not a tap on what was under it
+  /* two fingers on a trackpad */
+  let wx=0, wAt=0, wDone=false;
+  addEventListener('wheel',e=>{ const a=o.area(); if(!o.tabs()||!a||!a.contains(e.target)||Math.abs(e.deltaX)<=Math.abs(e.deltaY)) return; e.preventDefault(); const n=performance.now(); if(n-wAt>180){ wx=0; wDone=false; } wAt=n; if(wDone) return; wx-=e.deltaX;
+    const v=wx>60?'pickup':wx<-60?'delivery':''; if(!v) return; wDone=true; if(v!==o.mode()){ window.__recMode&&window.__recMode(v); go(v); } },{passive:false});
+  window.__setMode=v=>go(v);
+  return {go};
+})
+({tabs:()=>curPage&&curPage.querySelector('.tabs'),area:()=>!layer.childElementCount&&!document.querySelector('.fsrch')?curPage:null,mode:()=>S.mode==='pickup'?'pickup':'delivery',set:v=>v==='pickup'?toPickup():toDelivery()});
 /* ---------- branch pickup (PDV2-448), shown only when the store setting is on ---------- */
 const BI={"call":"<svg viewBox=\"0 0 24 24\" fill=\"none\"><path d=\"M8.04253 9.89057L8.32962 9.54607C9.13196 8.58326 9.53312 8.10186 9.67708 7.56536C9.79932 7.10976 9.79165 6.62904 9.65494 6.17757C9.49394 5.64593 9.07762 5.17757 8.24498 4.24085C7.64122 3.56162 7.33933 3.222 6.97835 3.09096C6.67272 2.98002 6.33952 2.97023 6.0279 3.06303C5.65985 3.17264 5.33854 3.49395 4.69593 4.13656L3.87514 4.95736C3.42449 5.408 3.19917 5.63332 3.08405 5.94695C2.96892 6.26057 2.99192 6.54106 3.03791 7.10204C3.64253 14.477 9.52318 20.3577 16.8981 20.9623C17.4591 21.0083 17.7396 21.0313 18.0532 20.9161C18.3669 20.801 18.5922 20.5757 19.0428 20.125L19.8636 19.3043C20.5062 18.6616 20.8275 18.3403 20.9371 17.9723C21.03 17.6607 21.0202 17.3275 20.9092 17.0218C20.7782 16.6608 20.4386 16.359 19.7593 15.7552C18.8226 14.9226 18.3542 14.5062 17.8226 14.3452C17.3711 14.2085 16.8904 14.2009 16.4348 14.3231C15.8983 14.4671 15.4169 14.8682 14.4541 15.6706L14.1096 15.9577C11.2048 14.9894 9.00786 12.7866 8.04253 9.89057Z\" stroke=\"currentColor\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>","wa":"<svg viewBox=\"0 0 24 24\" fill=\"none\"><path d=\"M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 13.3789 2.27907 14.6926 2.78382 15.8877C3.06278 16.5481 3.20226 16.8784 3.21953 17.128C3.2368 17.3776 3.16334 17.6521 3.01642 18.2012L2 22L5.79877 20.9836C6.34788 20.8367 6.62244 20.7632 6.87202 20.7805C7.12161 20.7977 7.45185 20.9372 8.11235 21.2162C9.30745 21.7209 10.6211 22 12 22Z\" stroke=\"currentColor\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M8.58815 12.3773L9.45909 11.2956C9.82616 10.8397 10.2799 10.4153 10.3155 9.80826C10.3244 9.65494 10.2166 8.96657 10.0008 7.58986C9.91601 7.04881 9.41086 7 8.97332 7C8.40314 7 8.11805 7 7.83495 7.12931C7.47714 7.29275 7.10979 7.75231 7.02917 8.13733C6.96539 8.44196 7.01279 8.65187 7.10759 9.07169C7.51023 10.8548 8.45481 12.6158 9.91948 14.0805C11.3842 15.5452 13.1452 16.4898 14.9283 16.8924C15.3481 16.9872 15.558 17.0346 15.8627 16.9708C16.2477 16.8902 16.7072 16.5229 16.8707 16.165C17 15.8819 17 15.5969 17 15.0267C17 14.5891 16.9512 14.084 16.4101 13.9992C15.0334 13.7834 14.3451 13.6756 14.1917 13.6845C13.5847 13.7201 13.1603 14.1738 12.7044 14.5409L11.6227 15.4118\" stroke=\"currentColor\" stroke-width=\"1.5\"/></svg>","nav":"<svg viewBox=\"0 0 24 24\" fill=\"none\"><path d=\"M11.922 4.79004C16.6963 3.16245 19.0834 2.34866 20.3674 3.63261C21.6513 4.91656 20.8375 7.30371 19.21 12.078L18.1016 15.3292C16.8517 18.9958 16.2267 20.8291 15.1964 20.9808C14.9195 21.0216 14.6328 20.9971 14.3587 20.9091C13.3395 20.5819 12.8007 18.6489 11.7231 14.783C11.4841 13.9255 11.3646 13.4967 11.0924 13.1692C11.0134 13.0742 10.9258 12.9866 10.8308 12.9076C10.5033 12.6354 10.0745 12.5159 9.21705 12.2769C5.35111 11.1993 3.41814 10.6605 3.0909 9.64127C3.00292 9.36724 2.97837 9.08053 3.01916 8.80355C3.17088 7.77332 5.00419 7.14834 8.6708 5.89838L11.922 4.79004Z\" stroke=\"currentColor\" stroke-width=\"1.5\"/></svg>","pack":"<svg viewBox=\"0 0 24 24\" fill=\"none\"><path d=\"M12 22C11.1818 22 10.4002 21.6698 8.83693 21.0095C4.94564 19.3657 3 18.5438 3 17.1613C3 16.7742 3 10.0645 3 7M12 22C12.8182 22 13.5998 21.6698 15.1631 21.0095C19.0544 19.3657 21 18.5438 21 17.1613V7M12 22L12 11.3548\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M8.32592 9.69138L5.40472 8.27785C3.80157 7.5021 3 7.11423 3 6.5C3 5.88577 3.80157 5.4979 5.40472 4.72215L8.32592 3.30862C10.1288 2.43621 11.0303 2 12 2C12.9697 2 13.8712 2.4362 15.6741 3.30862L18.5953 4.72215C20.1984 5.4979 21 5.88577 21 6.5C21 7.11423 20.1984 7.5021 18.5953 8.27785L15.6741 9.69138C13.8712 10.5638 12.9697 11 12 11C11.0303 11 10.1288 10.5638 8.32592 9.69138Z\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M6 12L8 13\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/><path d=\"M17 4L7 9\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>","loc":"<svg viewBox=\"0 0 24 24\" fill=\"none\"><path d=\"M13.6177 21.367C13.1841 21.773 12.6044 22 12.0011 22C11.3978 22 10.8182 21.773 10.3845 21.367C6.41302 17.626 1.09076 13.4469 3.68627 7.37966C5.08963 4.09916 8.45834 2 12.0011 2C15.5439 2 18.9126 4.09916 20.316 7.37966C22.9082 13.4393 17.599 17.6389 13.6177 21.367Z\" stroke=\"currentColor\" stroke-width=\"1.5\"/><path d=\"M15.5 11C15.5 12.933 13.933 14.5 12 14.5C10.067 14.5 8.5 12.933 8.5 11C8.5 9.067 10.067 7.5 12 7.5C13.933 7.5 15.5 9.067 15.5 11Z\" stroke=\"currentColor\" stroke-width=\"1.5\"/></svg>","clk":"<svg viewBox=\"0 0 24 24\" fill=\"none\"><circle cx=\"12\" cy=\"12\" r=\"10\" stroke=\"currentColor\" stroke-width=\"1.5\"/><path d=\"M12 8V12L14 14\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\"/></svg>"};
 const bi=(n,cls='')=>`<span class="ic ${cls}">${BI[n]}</span>`;
@@ -2033,8 +2107,8 @@ function brList(){ const nz=t=>t.replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').r
   const can=ids.filter(id=>brState(id)!=='none'), not=ids.filter(id=>brState(id)==='none');
   if(!can.length||not.length<3) return [...can,...not].map(brCard).join('');
   return can.map(brCard).join('')+`<button class="brmore" data-a="brMore" aria-expanded="${S.brMore}"><span>فروع غير متوفرة لطلبك (${not.length})</span>${ic('down','chev '+(S.brMore?'open':''))}</button>${S.brMore?not.map(brCard).join(''):''}`; }
-VIEWS.branch=()=>`<div class="sec addr">${head('اختر الفرع')}
-  <div style="display:flex;flex-direction:column;gap:16px">${tabs()}${brNote()}
+VIEWS.branch=()=>`<div class="sec addr">${tabs()}${head('اختر الفرع')}
+  <div style="display:flex;flex-direction:column;gap:16px">${brNote()}
   <div class="brs"><label class="inp soft"><input id="brq" placeholder="ابحث عن مدينة أو فرع" value="${S.brQ.replace(/"/g,'&quot;')}" autocomplete="off" enterkeyhint="search">${ic('search')}</label>
     <button class="brnear ${S.brNear?'on':''}" data-a="brNear" aria-pressed="${S.brNear}">${bi('loc')}<span>الأقرب لموقعي</span></button></div>
   <div class="brl" id="brl" role="radiogroup" aria-label="الفروع">${brList()}</div></div></div>${noBranch()&&S.brLoad==='ok'?'':recipRow()}`;
@@ -2046,8 +2120,8 @@ function pickNext(b){ if(S.brLoad!=='ok'||noBranch()) return;
   if(!S.brId){ S.brErr=true; rerender(); curPage.scrollTo({top:0,behavior:'smooth'}); const e=curPage.querySelector('#brerr'); e&&e.classList.add('shake'); return; }
   loading(b, ()=>go(4,'pay',1), 450); }
 function pickAct(a,el){ switch(a){
-  case 'pickup': toPickup(); return;
-  case 'delivery': toDelivery(); return;
+  case 'pickup': MODESW.go('pickup'); return;
+  case 'delivery': MODESW.go('delivery'); return;
   case 'brPick': S.brId=el.dataset.id; S.brErr=false; rerender();
     { const n=curPage.querySelector('#brpart'); if(n&&n.getBoundingClientRect().top<topbar.getBoundingClientRect().bottom) curPage.scrollTo({top:0,behavior:'smooth'}); } return;
   case 'brHours': S.brHours=S.brHours===el.dataset.id?'':el.dataset.id; rerender(); return;
@@ -2070,7 +2144,14 @@ const PSCN={ brStd(){ atBranch('std','ok'); }, brMany(){ atBranch('many','ok'); 
 addEventListener('message',e=>{ if(e.source!==parent||!e.data) return; if(e.data.set&&'pickup' in e.data.set) return setPickup(e.data.set.pickup);
   if(!PSCN[e.data.scenario]) return; while(layer.lastElementChild) layer.lastElementChild.remove(); clearTimeout(loadBranches.t); PSCN[e.data.scenario](); });
 phone.addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ')&&e.target.matches('.brc[data-a]')){ e.preventDefault(); e.target.click(); } });
-S.pickupOn=/\bpickup\b/.test(location.hash);
+S.pickupOn=!/\bdelivery\b/.test(location.hash);
+document.addEventListener('input',e=>{ if(e.target.id!=='mailin') return; S.mail=e.target.value.trim(); if(S.loginErr){ S.loginErr=''; const x=$('#mailbox'); x.classList.remove('err'); const er=x.parentNode.querySelector('.errtxt'); er&&er.remove(); } });
+S.recapOn=/\brecap\b/.test(location.hash);
+addEventListener('message',e=>{ if(e.source!==parent||!e.data||!e.data.set||!('recap' in e.data.set)) return; const on=!!e.data.set.recap; if(on===S.recapOn) return; S.recapOn=on; if(S.step===4) rerender(); });
+window.__madeUp=v=>NATIONAL.some(n=>n.code.startsWith(v)); // the model's own codes, not a shopper's
+window.__screen=()=>{ const o=layer.lastElementChild, t=o&&o.classList.contains('show')&&(o.querySelector('.h2')||{}).textContent;
+  const main={login:'login',otp:'otp',branch:'branch',ship:'ship',pay:'pay',done:'done'}[S.screen]||(S.step===2?'addr':'');
+  return [main, document.querySelector('.fsrch')?'البحث عن عنوان':o&&o.classList.contains('show')?(t||(o.querySelector('.mmap')?'الخريطة':o.querySelector('.dialog')?'إذن الموقع':o.querySelector('[data-a=ackOk]')?'الموافقة على السياسة':'نافذة')):{N2:'مراجعة العنوان الوطني',L2:'تفاصيل العنوان',R0:'تفاصيل العنوان',Rc:'إكمال العنوان'}[S.screen]||'']; };
 { const c=(location.hash.match(/\b(new|saved)\b/)||[])[1]; if(c){ S.user=c==='new'?'new':'old'; S.step=1; S.screen='login'; } }
 fit();
 render();
